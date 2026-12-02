@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import base64
+import hashlib
 import json
 import os
 import sys
@@ -137,6 +138,8 @@ async def inspect_dialog(client, dialog, args, start, end, threshold, zone, sema
         first = correspondence[0]
         telegram_profile = None
         profile_error = None
+        profile_photo = None
+        profile_photo_error = None
         if args.include_profile:
             try:
                 telegram_profile = jsonable(
@@ -146,6 +149,22 @@ async def inspect_dialog(client, dialog, args, start, end, threshold, zone, sema
                 raise
             except RPCError as exc:
                 profile_error = type(exc).__name__
+        if getattr(args, "include_profile_photo", False):
+            try:
+                photo_bytes = await client.download_profile_photo(dialog.entity, file=bytes)
+                if photo_bytes:
+                    photo_id = getattr(getattr(dialog.entity, "photo", None), "photo_id", None)
+                    profile_photo = {
+                        "photo_id": photo_id,
+                        "mime_type": "image/jpeg",
+                        "size": len(photo_bytes),
+                        "sha256": hashlib.sha256(photo_bytes).hexdigest(),
+                        "data_base64": base64.b64encode(photo_bytes).decode("ascii"),
+                    }
+            except FloodWaitError:
+                raise
+            except (OSError, RPCError) as exc:
+                profile_photo_error = type(exc).__name__
 
     person = dialog.entity
     return {
@@ -165,6 +184,8 @@ async def inspect_dialog(client, dialog, args, start, end, threshold, zone, sema
         "previous_message": message_record(previous, zone) if previous else None,
         "telegram_profile": telegram_profile,
         "profile_error": profile_error,
+        "profile_photo": profile_photo,
+        "profile_photo_error": profile_photo_error,
         "dialog": dialog_record(dialog),
         "messages": [message_record(message, zone) for message in selected_messages],
     }
@@ -261,6 +282,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--history-scope", choices=("window", "full"), default="window")
     parser.add_argument("--include-profile", action="store_true")
+    parser.add_argument("--include-profile-photo", action="store_true")
     parser.add_argument("--include-bots", action="store_true")
     parser.add_argument("--account")
     parser.add_argument("--concurrency", type=positive_int, default=6)

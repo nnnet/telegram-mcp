@@ -513,33 +513,7 @@ def _message_link(chat_id: int, message_id: Any) -> str:
     return f"tg://openmessage?user_id={chat_id}&message_id={message_id}"
 
 
-def render_card(candidate: dict[str, Any], template_text: str, filename: str, include_transcript: bool) -> str:
-    template_yaml, body = validate_template(template_text)
-    data = copy.deepcopy(template_yaml)
-    data.update(candidate["yaml"])
-    body = re.sub(r"<%.*?%>\s*", "", body, flags=re.DOTALL)
-    stem = Path(filename).stem
-    body = body.replace("# {{title}}", "# " + markdown(candidate["name"]), 1)
-    replacements = {
-        "full_name": candidate["name"],
-        "first_name": data.get("first_name"),
-        "last_name": data.get("last_name"),
-        "birthday": data.get("birthday"),
-        "email": data.get("email"),
-        "phone": data.get("phone"),
-        "location": data.get("location"),
-        "company": data.get("company"),
-        "title": data.get("title"),
-        "social.twitter": (data.get("social") or {}).get("twitter"),
-        "social.linkedin": (data.get("social") or {}).get("linkedin"),
-        "social.telegram": (data.get("social") or {}).get("telegram"),
-    }
-    body = body.replace("[[{{full_name}}]]", f"[[Persons/NewCandidates/{stem}]]")
-    body = re.sub(
-        r"\{\{([^}]+)\}\}",
-        lambda match: markdown(replacements.get(match.group(1)) or "не указано"),
-        body,
-    )
+def provenance_block(candidate: dict[str, Any], include_transcript: bool) -> str:
     evidence = [
         "### Telegram provenance",
         f"- **Telegram ID:** `{candidate['chat_id']}`",
@@ -581,8 +555,38 @@ def render_card(candidate: dict[str, Any], template_text: str, filename: str, in
         )
     if not include_transcript and len(candidate["rows"]) > len(rows):
         evidence.append(f"- Ещё сообщений скрыто: {len(candidate['rows']) - len(rows)}")
+    return "\n".join(evidence)
+
+
+def render_card(candidate: dict[str, Any], template_text: str, filename: str, include_transcript: bool) -> str:
+    template_yaml, body = validate_template(template_text)
+    data = copy.deepcopy(template_yaml)
+    data.update(candidate["yaml"])
+    body = re.sub(r"<%.*?%>\s*", "", body, flags=re.DOTALL)
+    stem = Path(filename).stem
+    body = body.replace("# {{title}}", "# " + markdown(candidate["name"]), 1)
+    replacements = {
+        "full_name": candidate["name"],
+        "first_name": data.get("first_name"),
+        "last_name": data.get("last_name"),
+        "birthday": data.get("birthday"),
+        "email": data.get("email"),
+        "phone": data.get("phone"),
+        "location": data.get("location"),
+        "company": data.get("company"),
+        "title": data.get("title"),
+        "social.twitter": (data.get("social") or {}).get("twitter"),
+        "social.linkedin": (data.get("social") or {}).get("linkedin"),
+        "social.telegram": (data.get("social") or {}).get("telegram"),
+    }
+    body = body.replace("[[{{full_name}}]]", f"[[Persons/NewCandidates/{stem}]]")
+    body = re.sub(
+        r"\{\{([^}]+)\}\}",
+        lambda match: markdown(replacements.get(match.group(1)) or "не указано"),
+        body,
+    )
     marker = "## 📅 Встречи и взаимодействия"
-    body = body.replace(marker, "\n".join(evidence) + "\n\n" + marker, 1)
+    body = body.replace(marker, provenance_block(candidate, include_transcript) + "\n\n" + marker, 1)
     result = "---\n" + yaml.safe_dump(data, allow_unicode=True, sort_keys=False) + "---\n\n" + body.strip() + "\n"
     validate_card(result)
     return result

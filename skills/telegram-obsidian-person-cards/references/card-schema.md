@@ -48,6 +48,20 @@ Store each link as `{type, label?, url, source}`. Supported types include
 `telegram`, `academic_profile`, `code_profile`, `social`, `media`, and the
 fallback `website`.
 
+## History and profile photos
+
+Keep the current snapshot in card YAML. Append changed values only to
+`Telegram/ProfileHistory/<telegram_id>.jsonl`; repeating an identical snapshot
+must append nothing. Store profile JPEGs at
+`attachments/persons/telegram/<telegram_id>/<photo_id>.jpg`, verify size and
+SHA-256 before writing, and never overwrite an existing content-addressed file.
+
+Cards reference these artifacts through `telegram_history_file` and
+`telegram_profile_photo`. Refresh may update only Telegram-managed YAML keys and
+the managed `Telegram provenance` block of pending NewCandidates; every other
+body section and manually maintained field must survive byte-for-byte where
+possible.
+
 ## Evidence and privacy
 
 Profile fields and non-forwarded incoming messages may supply person facts.

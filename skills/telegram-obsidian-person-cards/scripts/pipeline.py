@@ -5,6 +5,8 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import base64
+import hashlib
 import importlib.util
 import json
 import sys
@@ -13,6 +15,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from card_engine import apply_records, plan_records, split_frontmatter
+from profile_sync import apply_refresh
 
 SKILL_ROOT = Path(__file__).resolve().parents[1]
 REPO_ROOT = SKILL_ROOT.parents[1]
@@ -57,6 +60,7 @@ def load_records(args) -> list[dict]:
         population="direct-users",
         history_scope="window",
         include_profile=True,
+        include_profile_photo=True,
         include_bots=False,
         account=args.account,
         concurrency=args.concurrency,
@@ -71,13 +75,20 @@ def run(args) -> dict:
     if not template.is_absolute():
         template = vault / template
     if args.mode == "apply":
-        return apply_records(
+        receipt = apply_records(
             records,
             vault,
             template,
             args.include_transcript,
             args.max_candidates,
         )
+        if not receipt.get("blocked"):
+            receipt["profile_sync"] = apply_refresh(
+                records, vault, args.include_transcript
+            )
+        return receipt
+    if args.mode == "refresh":
+        return apply_refresh(records, vault, args.include_transcript)
     receipt, _ = plan_records(records, vault, template, args.include_transcript)
     if len(receipt["would_create"]) > args.max_candidates:
         receipt["blocked"] = (
@@ -116,6 +127,7 @@ def fixture_record(chat_id, name, classification, *, username=None, profile_erro
             "media": None,
         },
     }
+    photo_bytes = b"\xff\xd8\xff\xd9"
     return {
         "chat_id": chat_id,
         "name": name,
@@ -153,6 +165,14 @@ def fixture_record(chat_id, name, classification, *, username=None, profile_erro
             ],
         },
         "profile_error": profile_error,
+        "profile_photo": {
+            "photo_id": 123456789,
+            "mime_type": "image/jpeg",
+            "size": len(photo_bytes),
+            "sha256": hashlib.sha256(photo_bytes).hexdigest(),
+            "data_base64": base64.b64encode(photo_bytes).decode("ascii"),
+        },
+        "profile_photo_error": None,
         "dialog": {"entity": entity},
         "messages": [message],
     }
@@ -248,6 +268,22 @@ WHERE contains(attendees, [[{{full_name}}]])
         complete_records = records[:-1]
         applied = apply_records(complete_records, vault, template_path, False, 10)
         assert len(applied["created"]) == 2
+        manual_path = candidates / "Outgoing New.md"
+        manual_path.write_text(
+            manual_path.read_text(encoding="utf-8") + "\nMANUAL TEXT MUST SURVIVE\n",
+            encoding="utf-8",
+        )
+        refreshed = apply_refresh(complete_records, vault, False)
+        assert len(refreshed["refreshed"]) == 2
+        assert len(refreshed["history_events"]) == 2
+        assert len(refreshed["photos_written"]) == 2
+        assert "MANUAL TEXT MUST SURVIVE" in manual_path.read_text(encoding="utf-8")
+        history_path = vault / "Telegram/ProfileHistory/1.jsonl"
+        initial_history = history_path.read_text(encoding="utf-8")
+        refreshed_again = apply_refresh(complete_records, vault, False)
+        assert not refreshed_again["history_events"]
+        assert not refreshed_again["photos_written"]
+        assert history_path.read_text(encoding="utf-8") == initial_history
         repeated = apply_records(complete_records, vault, template_path, False, 10)
         assert not repeated["created"]
         assert len(repeated["skipped_existing"]) >= 3
@@ -266,7 +302,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--input-json", help="collector JSON array path, or - for stdin")
     parser.add_argument("--vault", type=Path, default=DEFAULT_VAULT)
     parser.add_argument("--template", type=Path, default=DEFAULT_TEMPLATE)
-    parser.add_argument("--mode", choices=("plan", "apply"), default="plan")
+    parser.add_argument("--mode", choices=("plan", "apply", "refresh"), default="plan")
     parser.add_argument("--include-transcript", action="store_true")
     parser.add_argument("--max-candidates", type=int, default=20)
     parser.add_argument("--self-test", action="store_true")

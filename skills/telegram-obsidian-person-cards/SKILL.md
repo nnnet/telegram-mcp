@@ -44,6 +44,25 @@ uv run --locked python skills/telegram-obsidian-person-cards/scripts/pipeline.py
 
 Apply locks `Persons`, rebuilds the identity index, stages and validates every note, creates files with `O_EXCL`, and rolls back only files from the current batch if a write fails. It blocks when profile data is incomplete, cards are invalid, or `max_candidates` is exceeded. Ambiguous identities are skipped for review.
 
+After creating notes, apply also stores profile photos and append-only change
+events, then refreshes only managed Telegram fields in pending candidate cards.
+Manual text outside the managed `Telegram provenance` block is preserved.
+
+## Refresh pending candidates
+
+Use explicit `--mode refresh` to update Telegram-managed fields, photos, and
+history for matching notes under `Persons/NewCandidates` with
+`review_state: pending`. Root `Persons` notes and non-pending candidates are
+never modified. Legacy notes inside `NewCandidates` without `review_state` are
+migrated to `pending` while their manual body remains intact.
+
+```bash
+uv run --locked python skills/telegram-obsidian-person-cards/scripts/pipeline.py \
+  --start 2026-11-27 --end 2026-11-29 \
+  --timezone Europe/Moscow --inactivity-months 3 \
+  --mode refresh
+```
+
 ## Deterministic identity and extraction
 
 Strong identity matches are Telegram ID, canonical username, phone, and email. Exact or token-equivalent names without a strong identifier are `ambiguous`, never silently merged. The extractor attributes facts only to Telegram profile fields or non-forwarded incoming messages; outgoing and forwarded text may appear as bounded evidence but cannot populate person facts. Credentials are redacted before rendering.
@@ -53,6 +72,12 @@ phone, birthday, bio links, premium/verified/status metadata, emoji/photo IDs,
 common-chat count, and the exact personal channel with title, marked ID,
 subscribers, Web/public/post URLs, and observation date. Unknown safe domains
 remain in the generic `links` array instead of being discarded.
+
+Current values remain in card YAML. Change events are appended only when a
+value differs to `Telegram/ProfileHistory/<telegram_id>.jsonl`. Profile photos
+are stored content-addressed at
+`attachments/persons/telegram/<telegram_id>/<photo_id>.jpg`; cards contain
+relative links to both artifacts.
 
 By default the note contains at most eight bounded evidence snippets. Use `--include-transcript` only when the user explicitly asks to store the complete selected-period transcript.
 
