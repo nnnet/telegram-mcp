@@ -21,6 +21,9 @@ In this repository, a **Skill** represents a structured, reproducible agent work
 ### Core Integration Guide
 - [**How to Use Telegram MCP**](how-to-use-telegram-mcp.md): Complete setup, authentication, environment configuration, MCP client connections (Claude Desktop, Cursor, generic stdio), server capabilities, and privacy architecture.
 
+### Packaged Agent Skills
+- [**Telegram Re-engaged Contacts**](telegram-reengaged-contacts/SKILL.md): Parameterized, read-only workflow for finding first-time or returning direct contacts during a date range. Includes portable agent metadata and deterministic calendar-window normalization.
+
 ### Practical Workflow Examples
 | Workflow | Focus / Primary Tools | Safety Level | Document |
 | :--- | :--- | :--- | :--- |

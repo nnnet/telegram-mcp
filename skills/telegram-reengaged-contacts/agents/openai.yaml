@@ -1,0 +1,12 @@
+interface:
+  display_name: "Telegram New or Re-engaged Contacts"
+  short_description: "Find new or returning Telegram contacts"
+  default_prompt: "Use $telegram-reengaged-contacts to find direct conversations that are new or resumed after inactivity during a specified period."
+dependencies:
+  tools:
+    - type: "mcp"
+      value: "telegram"
+      description: "Read-only Telegram dialog and message tools"
+policy:
+  allow_implicit_invocation: true
+
