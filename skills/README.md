@@ -23,6 +23,7 @@ In this repository, a **Skill** represents a structured, reproducible agent work
 
 ### Packaged Agent Skills
 - [**Telegram Re-engaged Contacts**](telegram-reengaged-contacts/SKILL.md): Parameterized, read-only workflow for finding first-time or returning direct contacts during a date range. Includes portable agent metadata and deterministic calendar-window normalization.
+- [**Telegram to Obsidian Person Cards**](telegram-obsidian-person-cards/SKILL.md): Code-first plan/apply workflow that deduplicates new or re-engaged Telegram contacts and creates validated review cards under `Persons/NewCandidates`.
 
 ### Practical Workflow Examples
 | Workflow | Focus / Primary Tools | Safety Level | Document |

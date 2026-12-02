@@ -1,0 +1,61 @@
+---
+name: telegram-obsidian-person-cards
+description: Plan or atomically create deduplicated Obsidian person candidate cards from new or re-engaged direct Telegram conversations. Use when Telegram contacts should become reviewable notes under Persons/NewCandidates. Do not use for groups, channels, mass outreach, or updating existing person cards.
+---
+
+# Telegram → Obsidian Person Cards
+
+Create person candidates with deterministic code. Do not inspect or summarize the full collector JSON in the model context.
+
+## Defaults
+
+- Vault: `/mnt/82A23910A2390A65/OBSIDIAN/my-obsidian-vault`
+- Template: `obsidian_settings/Templates/Person ext template.md`
+- Destination: `Persons/NewCandidates`
+- Mode: `plan`
+- LLM enrichment: disabled; the implemented path uses no LLM.
+- Existing cards: never modified or overwritten.
+
+Read [references/card-schema.md](references/card-schema.md) when changing fields, identity rules, rendering, or validation.
+
+## Plan
+
+Run this first. It reads Telegram live, reuses the `$telegram-reengaged-contacts` collector, scans all `Persons/**`, and writes only a JSON receipt to stdout:
+
+```bash
+uv run --locked python skills/telegram-obsidian-person-cards/scripts/pipeline.py \
+  --start 2026-11-27 --end 2026-11-29 \
+  --timezone Europe/Moscow --inactivity-months 3 \
+  --mode plan
+```
+
+Return the receipt categories and reasons. Do not proceed to apply merely because plan succeeded. Apply requires an explicit user request after reviewing `would_create`, `ambiguous`, `incomplete`, and `invalid`.
+
+## Apply
+
+On explicit authorization, repeat the exact parameters with `--mode apply`:
+
+```bash
+uv run --locked python skills/telegram-obsidian-person-cards/scripts/pipeline.py \
+  --start 2026-11-27 --end 2026-11-29 \
+  --timezone Europe/Moscow --inactivity-months 3 \
+  --mode apply
+```
+
+Apply locks `Persons`, rebuilds the identity index, stages and validates every note, creates files with `O_EXCL`, and rolls back only files from the current batch if a write fails. It blocks when profile data is incomplete, cards are invalid, or `max_candidates` is exceeded. Ambiguous identities are skipped for review.
+
+## Deterministic identity and extraction
+
+Strong identity matches are Telegram ID, canonical username, phone, and email. Exact or token-equivalent names without a strong identifier are `ambiguous`, never silently merged. The extractor attributes facts only to Telegram profile fields or non-forwarded incoming messages; outgoing and forwarded text may appear as bounded evidence but cannot populate person facts. Credentials are redacted before rendering.
+
+By default the note contains at most eight bounded evidence snippets. Use `--include-transcript` only when the user explicitly asks to store the complete selected-period transcript.
+
+## Offline input and tests
+
+For a pre-collected JSON array, pass `--input-json FILE` or `--input-json -`. The pipeline never searches old exports automatically.
+
+Run checks through named targets:
+
+```bash
+make person-cards-test && make person-cards-lint && make person-cards-validate
+```

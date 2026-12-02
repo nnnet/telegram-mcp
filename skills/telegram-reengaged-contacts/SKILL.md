@@ -42,6 +42,8 @@ python skills/telegram-reengaged-contacts/scripts/select_contacts.py --output na
 
 Use `--output names-dates` for tab-separated `name`, first-period date, and previous-message date. Use `--output names-dates-reason` to append `first conversation` or `returning after inactivity`. Pass `--history-scope full` only when complete dialog history is explicitly required; the default `window` returns all full-attribute records in the report window plus the full previous message. Pass `--account LABEL` for a labelled account. The collector uses the repository's Telegram runtime directly and respects its account, proxy, chat allowlist, and blocklist configuration.
 
+Pass `--include-profile` when a downstream deterministic workflow needs the full Telegram user profile in the same live session. The result adds `telegram_profile` or a non-secret `profile_error`.
+
 ## Classification
 
 For each eligible direct-user dialog with at least one qualifying message in the period:

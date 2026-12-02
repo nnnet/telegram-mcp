@@ -1,0 +1,11 @@
+interface:
+  display_name: "Telegram to Obsidian Person Cards"
+  short_description: "Create deduplicated Obsidian person candidates"
+  default_prompt: "Use $telegram-obsidian-person-cards to plan new or re-engaged Telegram person cards in Obsidian."
+dependencies:
+  tools:
+    - type: "mcp"
+      value: "telegram"
+      description: "Read-only Telegram profile and conversation data"
+policy:
+  allow_implicit_invocation: true

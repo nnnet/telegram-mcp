@@ -16,8 +16,8 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from dotenv import dotenv_values
 from normalize_window import parse_date, subtract_calendar_months
-from telethon import types
-from telethon.errors import FloodWaitError
+from telethon import functions, types
+from telethon.errors import FloodWaitError, RPCError
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
@@ -135,6 +135,17 @@ async def inspect_dialog(client, dialog, args, start, end, threshold, zone, sema
         if classification is None:
             return None
         first = correspondence[0]
+        telegram_profile = None
+        profile_error = None
+        if args.include_profile:
+            try:
+                telegram_profile = jsonable(
+                    await client(functions.users.GetFullUserRequest(dialog.input_entity))
+                )
+            except FloodWaitError:
+                raise
+            except RPCError as exc:
+                profile_error = type(exc).__name__
 
     person = dialog.entity
     return {
@@ -143,6 +154,7 @@ async def inspect_dialog(client, dialog, args, start, end, threshold, zone, sema
         "username": getattr(person, "username", None),
         "classification": classification,
         "window": {
+            "account": args.account or "default",
             "timezone": args.timezone,
             "start_inclusive": start.isoformat(),
             "end_exclusive": end.isoformat(),
@@ -151,6 +163,8 @@ async def inspect_dialog(client, dialog, args, start, end, threshold, zone, sema
         },
         "first_message": message_record(first, zone),
         "previous_message": message_record(previous, zone) if previous else None,
+        "telegram_profile": telegram_profile,
+        "profile_error": profile_error,
         "dialog": dialog_record(dialog),
         "messages": [message_record(message, zone) for message in selected_messages],
     }
@@ -246,6 +260,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--population", choices=("direct-users", "saved-contacts"), default="direct-users"
     )
     parser.add_argument("--history-scope", choices=("window", "full"), default="window")
+    parser.add_argument("--include-profile", action="store_true")
     parser.add_argument("--include-bots", action="store_true")
     parser.add_argument("--account")
     parser.add_argument("--concurrency", type=positive_int, default=6)
