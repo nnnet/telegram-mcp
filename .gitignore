@@ -120,8 +120,11 @@ celerybeat.pid
 # SageMath parsed files
 *.sage.py
 
-# Environments
+# Environments and local environment overrides
 .env
+.env.*
+*.env
+*.env.*
 .venv
 env/
 venv/
@@ -195,3 +198,34 @@ sticker.webp
 two.png
 aliases.json
 incoming_feed.jsonl
+
+# Private and generated user data
+/data/
+
+# Local agent workspace (not part of upstream)
+/__pycache__/
+/.agent/
+/.serena/
+/bdd/
+/docs/
+/local_tools/
+/openspec/
+/plans/
+/scripts/
+
+# Secrets, credentials, tokens, and private keys
+/.secrets/
+/secrets/
+*secret*
+*credential*
+*token*.json
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+id_rsa
+id_rsa.*
+id_ed25519
+id_ed25519.*
