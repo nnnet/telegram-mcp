@@ -44,9 +44,10 @@ uv run --locked python skills/telegram-obsidian-person-cards/scripts/pipeline.py
 
 Apply locks `Persons`, rebuilds the identity index, stages and validates every note, creates files with `O_EXCL`, and rolls back only files from the current batch if a write fails. It blocks when profile data is incomplete, cards are invalid, or `max_candidates` is exceeded. Ambiguous identities are skipped for review.
 
-After creating notes, apply also stores profile photos and append-only change
-events, then refreshes only managed Telegram fields in pending candidate cards.
-Manual text outside the managed `Telegram provenance` block is preserved.
+After creating notes, apply stores profile photos and append-only change events
+only for notes created by that same run. It never refreshes a pre-existing note.
+Existing candidates are updated only through explicit `--mode refresh`; manual
+text outside the managed `Telegram provenance` block is preserved.
 
 ## Refresh pending candidates
 

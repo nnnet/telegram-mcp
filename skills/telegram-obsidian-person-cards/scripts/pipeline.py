@@ -87,9 +87,13 @@ def run(args) -> dict:
             args.include_transcript,
             args.max_candidates,
         )
-        if not receipt.get("blocked"):
+        created_ids = {int(item["chat_id"]) for item in receipt.get("created", [])}
+        if not receipt.get("blocked") and created_ids:
+            created_records = [
+                record for record in records if int(record["chat_id"]) in created_ids
+            ]
             receipt["profile_sync"] = apply_refresh(
-                records, vault, args.include_transcript
+                created_records, vault, args.include_transcript
             )
         return receipt
     if args.mode == "refresh":
