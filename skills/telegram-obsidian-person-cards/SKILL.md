@@ -16,7 +16,7 @@ Create person candidates with deterministic code. Do not inspect or summarize th
 - LLM enrichment: disabled; the implemented path uses no LLM.
 - Existing cards: never modified or overwritten.
 
-Read [references/card-schema.md](references/card-schema.md) when changing fields, identity rules, rendering, or validation.
+Read [references/card-schema.md](references/card-schema.md) when changing fields, identity rules, rendering, or validation. Use its **Receipt categories** section when explaining plan/apply output so empty lists and `index_warnings` are unambiguous.
 
 ## Plan
 

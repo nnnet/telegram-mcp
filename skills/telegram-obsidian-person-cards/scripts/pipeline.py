@@ -201,6 +201,10 @@ WHERE contains(attendees, [[{{full_name}}]])
         for card in prepared:
             card_yaml, _ = split_frontmatter(card.content)
             assert card_yaml.get("company") is None
+            expected_chat_url = f"https://web.telegram.org/a/#{card.chat_id}"
+            assert card_yaml.get("telegram_chat_url") == expected_chat_url
+            assert f"[Открыть Telegram-диалог]({expected_chat_url})" in card.content
+            assert f"tg://openmessage?user_id={card.chat_id}&message_id=" in card.content
             if card.classification == "returning after inactivity":
                 assert card_yaml.get("first_contact") is None
                 assert card_yaml.get("reengaged_at")

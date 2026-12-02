@@ -13,6 +13,7 @@ The index covers every Markdown file under `Persons/**`, including
 - `full_name`
 - `tags`, including `person`, `telegram`, and `candidate`
 - `telegram_id`
+- `telegram_chat_url`, built as `https://web.telegram.org/a/#<telegram_id>`
 - `telegram_contact_type: new | reengaged`
 - `review_state: pending`
 - `created`, `modified`
@@ -21,6 +22,10 @@ The index covers every Markdown file under `Persons/**`, including
 New contacts use `first_contact`. Re-engaged contacts use `reengaged_at` and
 `previous_contact`; the first message of the current period must not be called
 their lifetime first contact.
+
+`social.telegram` may use `https://t.me/<username>`, but `telegram_chat_url`
+always uses the stable Telegram ID of this exact person. Evidence links use
+`tg://openmessage?user_id=<same telegram_id>&message_id=<message id>`.
 
 ## Evidence and privacy
 
@@ -42,3 +47,16 @@ Each input belongs to exactly one decision category: `would_create`/`created`,
 `skipped_existing`, `ambiguous`, `incomplete`, or `invalid`. Apply is blocked by
 incomplete or invalid inputs and by `max_candidates`; ambiguous contacts are
 reported and skipped.
+
+- `would_create`: plan produced a valid new card, but wrote nothing.
+- `created`: apply created the card atomically.
+- `skipped_existing`: a strong identity already exists under `Persons/**`.
+- `ambiguous`: only a weak/name collision exists; no card is written until review.
+- `incomplete`: Telegram profile/history was not complete enough; apply is blocked.
+- `invalid`: input, template, path, YAML, Markdown, or rendered card failed validation.
+- `index_warnings`: an existing note could not be fully parsed. It is not a new
+  candidate error; filename deduplication still applies, but its Telegram ID,
+  username, phone, and email may be unavailable until that note is repaired.
+
+An empty `ambiguous`, `incomplete`, or `invalid` list means no contacts had that
+problem. `index_warnings` may be non-empty while the plan itself remains valid.

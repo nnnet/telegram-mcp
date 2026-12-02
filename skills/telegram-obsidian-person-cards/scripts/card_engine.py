@@ -304,10 +304,11 @@ def extract_candidate(record: dict[str, Any], created: str) -> dict[str, Any]:
     if record.get("name") and normalize_text(record["name"]) != normalize_text(name):
         aliases.append(str(record["name"]))
 
+    telegram_chat_url = f"https://web.telegram.org/a/#{record['chat_id']}"
     social = {
         "twitter": next((link for link in links if (urlsplit(link).hostname or "").casefold() in {"x.com", "twitter.com", "www.x.com", "www.twitter.com"}), None),
         "linkedin": next((link for link in links if (urlsplit(link).hostname or "").casefold().endswith("linkedin.com")), None),
-        "telegram": f"https://t.me/{usernames[0]}" if usernames else f"https://web.telegram.org/a/#{record['chat_id']}",
+        "telegram": f"https://t.me/{usernames[0]}" if usernames else telegram_chat_url,
     }
     yaml_data = {
         "type": "person",
@@ -326,6 +327,7 @@ def extract_candidate(record: dict[str, Any], created: str) -> dict[str, Any]:
         "created": created,
         "modified": None,
         "telegram_id": int(record["chat_id"]),
+        "telegram_chat_url": telegram_chat_url,
         "telegram_contact_type": "new" if classification == "first conversation" else "reengaged",
         "first_contact": first_at if classification == "first conversation" else None,
         "reengaged_at": first_at if classification != "first conversation" else None,
@@ -437,6 +439,7 @@ def render_card(candidate: dict[str, Any], template_text: str, filename: str, in
     evidence = [
         "### Telegram provenance",
         f"- **Telegram ID:** `{candidate['chat_id']}`",
+        f"- **Чат:** [Открыть Telegram-диалог]({candidate['yaml']['telegram_chat_url']})",
         f"- **Классификация:** `{candidate['yaml']['telegram_contact_type']}`",
         f"- **Первое сообщение периода:** {candidate['yaml'].get('first_contact') or candidate['yaml'].get('reengaged_at')}",
         f"- **Предыдущее сообщение:** {candidate['yaml'].get('previous_contact') or 'не найдено'}",
@@ -472,7 +475,15 @@ def render_card(candidate: dict[str, Any], template_text: str, filename: str, in
 
 def validate_card(content: str) -> None:
     data, body = split_frontmatter(content)
-    for key in ("type", "full_name", "tags", "telegram_id", "telegram_contact_type", "review_state"):
+    for key in (
+        "type",
+        "full_name",
+        "tags",
+        "telegram_id",
+        "telegram_chat_url",
+        "telegram_contact_type",
+        "review_state",
+    ):
         if data.get(key) in (None, "", []):
             raise ValueError(f"card missing required field: {key}")
     if data.get("type") != "person":
