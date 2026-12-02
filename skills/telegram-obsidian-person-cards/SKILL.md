@@ -74,6 +74,11 @@ common-chat count, and the exact personal channel with title, marked ID,
 subscribers, Web/public/post URLs, and observation date. Unknown safe domains
 remain in the generic `links` array instead of being discarded.
 
+Latin-script display names receive a deterministic Russian-name proposal from
+`references/russian-names.json` plus reverse-transliteration rules. Only high
+confidence becomes `full_name`; the Telegram spelling always remains an alias.
+Lower confidence is marked `name-review` and never auto-renamed. No LLM is used.
+
 Current values remain in card YAML. Change events are appended only when a
 value differs to `Telegram/ProfileHistory/<telegram_id>.jsonl`. Profile photos
 are stored content-addressed at

@@ -18,6 +18,7 @@ import yaml
 from card_engine import (
     VaultLock,
     extract_candidate,
+    normalize_text,
     provenance_block,
     split_frontmatter,
     validate_card,
@@ -43,7 +44,11 @@ def _candidate_notes(vault: Path) -> dict[int, Path]:
         try:
             data, _ = split_frontmatter(path.read_text(encoding="utf-8"))
             telegram_id = data.get("telegram_id")
-            if telegram_id is not None and data.get("review_state") in (None, "pending"):
+            if telegram_id is not None and data.get("review_state") in (
+                None,
+                "pending",
+                "name-review",
+            ):
                 result[int(telegram_id)] = path
         except (OSError, TypeError, ValueError, yaml.YAMLError):
             continue
@@ -136,6 +141,9 @@ def _refresh_content(
         "reengaged_at",
         "previous_contact",
         "source_account",
+        "telegram_display_name",
+        "name_transliteration",
+        "name_ru_candidates",
     )
     for key in managed:
         data[key] = candidate["yaml"].get(key)
@@ -146,6 +154,41 @@ def _refresh_content(
     data["aliases"] = list(
         dict.fromkeys([*(data.get("aliases") or []), *candidate["yaml"].get("aliases", [])])
     )
+    proposal = candidate["yaml"].get("name_transliteration") or {}
+    source_name = candidate["yaml"].get("telegram_display_name")
+    old_full_name = data.get("full_name")
+    if proposal.get("confidence") == "high" and (
+        not old_full_name
+        or normalize_text(old_full_name) == normalize_text(source_name)
+        or data.get("review_state") == "name-review"
+    ):
+        data["full_name"] = candidate["yaml"]["full_name"]
+        data["first_name"] = candidate["yaml"]["first_name"]
+        data["last_name"] = candidate["yaml"]["last_name"]
+        data["review_state"] = "pending"
+        body = re.sub(
+            r"^# .+$",
+            "# " + candidate["yaml"]["full_name"],
+            body,
+            count=1,
+            flags=re.MULTILINE,
+        )
+        body = re.sub(
+            r"^- \*\*Полное имя:\*\*.*$",
+            f"- **Полное имя:** {candidate['yaml']['full_name']}",
+            body,
+            count=1,
+            flags=re.MULTILINE,
+        )
+        body = re.sub(
+            r"^- \*\*Имя / Фамилия:\*\*.*$",
+            f"- **Имя / Фамилия:** {candidate['yaml']['first_name']} {candidate['yaml']['last_name'] or ''}".rstrip(),
+            body,
+            count=1,
+            flags=re.MULTILINE,
+        )
+    elif proposal and data.get("review_state") in (None, "pending"):
+        data["review_state"] = "name-review"
     for key in ("birthday", "email", "phone", "location", "company", "title"):
         if not data.get(key) and candidate["yaml"].get(key):
             data[key] = candidate["yaml"][key]
@@ -155,7 +198,7 @@ def _refresh_content(
     social["telegram"] = candidate["yaml"]["social"]["telegram"]
     data["social"] = social
     data["modified"] = date.today().isoformat()
-    data.setdefault("review_state", "pending")
+    data.setdefault("review_state", candidate["yaml"].get("review_state", "pending"))
 
     block = provenance_block(candidate, include_transcript)
     pattern = re.compile(

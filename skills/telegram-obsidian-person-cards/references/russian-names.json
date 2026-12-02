@@ -1,0 +1,33 @@
+{
+  "first_names": {
+    "alexander": "Александр",
+    "alexey": "Алексей",
+    "andrey": "Андрей",
+    "anton": "Антон",
+    "denis": "Денис",
+    "dmitry": "Дмитрий",
+    "elena": "Елена",
+    "konstantin": "Константин",
+    "maria": "Мария",
+    "max": "Макс",
+    "maxim": "Максим",
+    "mikhail": "Михаил",
+    "nikita": "Никита",
+    "olga": "Ольга",
+    "pavel": "Павел",
+    "serafima": "Серафима",
+    "sergey": "Сергей",
+    "svetlana": "Светлана",
+    "vera": "Вера",
+    "victor": "Виктор",
+    "viktor": "Виктор"
+  },
+  "surnames": {
+    "bocharova": "Бочарова",
+    "gombolevskiy": "Гомболевский",
+    "kharitonov": "Харитонов",
+    "popova": "Попова",
+    "todua": "Тодуа",
+    "ushenin": "Ушенин"
+  }
+}

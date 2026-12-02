@@ -62,6 +62,18 @@ the managed `Telegram provenance` block of pending NewCandidates; every other
 body section and manually maintained field must survive byte-for-byte where
 possible.
 
+## Russian name proposal
+
+Use `references/russian-names.json` for canonical given names and known
+surnames, then longest-match reverse-transliteration rules for unknown
+surnames. Only `high` confidence may replace `full_name`; always keep the
+Telegram spelling in `telegram_display_name` and `aliases`.
+
+Store the decision in `name_transliteration` with source, value, confidence,
+and method. Medium/low proposals remain in `name_ru_candidates` and set
+`review_state: name-review`; they must not rename the person automatically.
+Both source and Russian forms participate in deduplication.
+
 ## Evidence and privacy
 
 Profile fields and non-forwarded incoming messages may supply person facts.

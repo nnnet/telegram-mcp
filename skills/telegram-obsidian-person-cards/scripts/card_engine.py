@@ -16,6 +16,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 import yaml
+from transliterate_name import suggest_russian_name
 
 EMAIL_RE = re.compile(r"(?<![\w.+-])[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}(?!\w)")
 PHONE_RE = re.compile(r"(?:\+\d[\d ()-]{7,19}\d)")
@@ -304,8 +305,19 @@ def extract_candidate(record: dict[str, Any], created: str) -> dict[str, Any]:
     last_name = entity.get("last_name")
     usernames = _usernames(entity)
     display_name = " ".join(filter(None, (first_name, last_name))).strip()
-    name = display_name or str(record.get("name") or "").strip()
-    name = name or (f"@{usernames[0]}" if usernames else f"Telegram {record['chat_id']}")
+    source_name = display_name or str(record.get("name") or "").strip()
+    source_name = source_name or (
+        f"@{usernames[0]}" if usernames else f"Telegram {record['chat_id']}"
+    )
+    name_proposal = suggest_russian_name(source_name, first_name, last_name)
+    name = source_name
+    russian_first = first_name
+    russian_last = last_name
+    if name_proposal and name_proposal["confidence"] == "high":
+        name = name_proposal["value"]
+        russian_parts = name.split(maxsplit=1)
+        russian_first = russian_parts[0]
+        russian_last = russian_parts[1] if len(russian_parts) > 1 else None
 
     about = safe_text(full.get("about"))
     business_intro = full.get("business_intro") or {}
@@ -364,6 +376,8 @@ def extract_candidate(record: dict[str, Any], created: str) -> dict[str, Any]:
     first_at = ((record.get("first_message") or {}).get("timestamp"))
     previous_at = ((record.get("previous_message") or {}).get("timestamp"))
     aliases = [f"@{username}" for username in usernames]
+    if normalize_text(source_name) != normalize_text(name):
+        aliases.append(source_name)
     if record.get("name") and normalize_text(record["name"]) != normalize_text(name):
         aliases.append(str(record["name"]))
 
@@ -395,8 +409,8 @@ def extract_candidate(record: dict[str, Any], created: str) -> dict[str, Any]:
         "type": "person",
         "aliases": list(dict.fromkeys(aliases)),
         "full_name": name,
-        "first_name": first_name,
-        "last_name": last_name,
+        "first_name": russian_first,
+        "last_name": russian_last,
         "birthday": birthday,
         "email": email_value,
         "phone": phone_value,
@@ -435,7 +449,18 @@ def extract_candidate(record: dict[str, Any], created: str) -> dict[str, Any]:
         "reengaged_at": first_at if classification != "first conversation" else None,
         "previous_contact": previous_at,
         "source_account": ((record.get("window") or {}).get("account") or "default"),
-        "review_state": "pending",
+        "telegram_display_name": source_name,
+        "name_transliteration": name_proposal,
+        "name_ru_candidates": (
+            [name_proposal["value"]]
+            if name_proposal and name_proposal["confidence"] != "high"
+            else []
+        ),
+        "review_state": (
+            "name-review"
+            if name_proposal and name_proposal["confidence"] != "high"
+            else "pending"
+        ),
     }
     return {
         "chat_id": int(record["chat_id"]),
@@ -443,7 +468,16 @@ def extract_candidate(record: dict[str, Any], created: str) -> dict[str, Any]:
         "usernames": usernames,
         "phones": list(filter(None, [normalize_phone(phone_value)])),
         "emails": list(filter(None, [normalize_email(email_value)])),
-        "names": list(filter(None, {normalize_text(name), normalize_text(record.get("name"))})),
+        "names": list(
+            filter(
+                None,
+                {
+                    normalize_text(name),
+                    normalize_text(source_name),
+                    normalize_text(record.get("name")),
+                },
+            )
+        ),
         "classification": classification,
         "yaml": yaml_data,
         "facts": facts,
