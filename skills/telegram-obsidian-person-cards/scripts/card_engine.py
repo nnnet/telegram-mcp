@@ -487,6 +487,23 @@ def resolve_identity(candidate: dict[str, Any], entries: list[ExistingPerson]) -
     return "new", "no_identity_match", None
 
 
+def validate_dataview(body: str) -> None:
+    blocks = re.findall(r"```dataview\s*\n(.*?)```", body, flags=re.DOTALL)
+    for query in blocks:
+        for table_line in re.findall(r"^TABLE\s+(.+)$", query, flags=re.MULTILINE):
+            for alias in re.findall(r"\bAS\s+([^,\n]+)", table_line):
+                alias = alias.strip()
+                if " " in alias and not (
+                    len(alias) >= 2 and alias[0] == alias[-1] and alias[0] in {'"', "'"}
+                ):
+                    raise ValueError(f"Dataview alias with spaces must be quoted: {alias}")
+        if 'FROM "Meetings"' in query:
+            if "contains(attendees, [[" in query:
+                raise ValueError("Meetings Dataview query must not hardcode a person link")
+            if "contains(attendees, this.file.link)" not in query:
+                raise ValueError("Meetings Dataview query must use this.file.link")
+
+
 def validate_template(template_text: str) -> tuple[dict[str, Any], str]:
     data, body = split_frontmatter(template_text)
     if data.get("type") != "person":
@@ -496,6 +513,7 @@ def validate_template(template_text: str) -> tuple[dict[str, Any], str]:
             raise ValueError(f"template missing heading: {heading}")
     if body.count("```") % 2:
         raise ValueError("template has an unclosed code fence")
+    validate_dataview(body)
     return data, body
 
 
@@ -613,6 +631,7 @@ def validate_card(content: str) -> None:
         raise ValueError("card contains unresolved template expression")
     if body.count("```") % 2:
         raise ValueError("card has an unclosed code fence")
+    validate_dataview(body)
     if CREDENTIAL_RE.search(content) or SECRET_LINE_RE.search(content):
         raise ValueError("card contains possible credentials")
 

@@ -76,6 +76,18 @@ all placeholders, point Dataview at the candidate path, insert Telegram
 provenance before Meetings, then round-trip parse YAML and validate balanced
 code fences. No unresolved `{{...}}` or `<%...%>` may remain.
 
+Meetings Dataview blocks use quoted aliases and the current note link:
+
+```dataview
+TABLE date AS "Дата", summary AS "Что произошло"
+FROM "Meetings"
+WHERE contains(attendees, this.file.link)
+SORT date DESC
+```
+
+Do not hardcode `[[Persons/...]]`; `this.file.link` survives note renames and
+moves. Multiword aliases without quotes are invalid in Dataview 0.5.68.
+
 ## Receipt categories
 
 Each input belongs to exactly one decision category: `would_create`/`created`,

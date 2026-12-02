@@ -14,7 +14,12 @@ import tempfile
 from pathlib import Path
 from types import SimpleNamespace
 
-from card_engine import apply_records, plan_records, split_frontmatter
+from card_engine import (
+    apply_records,
+    plan_records,
+    split_frontmatter,
+    validate_template,
+)
 from profile_sync import apply_refresh
 
 SKILL_ROOT = Path(__file__).resolve().parents[1]
@@ -205,10 +210,22 @@ modified:
 -
 ## 📅 Встречи и взаимодействия
 ```dataview
-TABLE date
-WHERE contains(attendees, [[{{full_name}}]])
+TABLE date AS "Дата", summary AS "Что произошло"
+FROM "Meetings"
+WHERE contains(attendees, this.file.link)
 ```
 """
+    validate_template(template)
+    for broken in (
+        template.replace('summary AS "Что произошло"', "summary AS Что произошло"),
+        template.replace("this.file.link", "[[Persons/NewCandidates/Alice]]"),
+    ):
+        try:
+            validate_template(broken)
+        except ValueError:
+            pass
+        else:
+            raise AssertionError("broken Dataview query passed validation")
     with tempfile.TemporaryDirectory() as temp_raw:
         vault = Path(temp_raw)
         persons = vault / "Persons"
