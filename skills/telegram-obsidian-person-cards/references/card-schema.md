@@ -14,6 +14,10 @@ The index covers every Markdown file under `Persons/**`, including
 - `tags`, including `person`, `telegram`, and `candidate`
 - `telegram_id`
 - `telegram_chat_url`, built as `https://web.telegram.org/a/#<telegram_id>`
+- `telegram_usernames.current`, `additional`, and `observed_at`
+- `telegram_profile` metadata: verified, premium, status, emoji/photo IDs, common chats
+- optional `telegram_personal_channel` with exact channel identity and links
+- `links`: arbitrary safe profile/message URLs with type and source
 - `telegram_contact_type: new | reengaged`
 - `review_state: pending`
 - `created`, `modified`
@@ -26,6 +30,23 @@ their lifetime first contact.
 `social.telegram` may use `https://t.me/<username>`, but `telegram_chat_url`
 always uses the stable Telegram ID of this exact person. Evidence links use
 `tg://openmessage?user_id=<same telegram_id>&message_id=<message id>`.
+
+## Personal channel
+
+Match the personal channel only when `full_user.personal_channel_id` equals the
+`id` of one object in `telegram_profile.chats`. Never choose by title or array
+position. Compute the Telegram Web marked ID as `-(10^12 + channel_id)`.
+
+Store channel ID, marked ID, title, username, subscribers, verification, photo
+ID, Web URL, public URL, profile-message ID/URL, and `observed_at`. Subscriber
+counts are snapshots, not permanent facts.
+
+## Generic links
+
+Recognize common domains when possible, but never discard an unknown safe URL.
+Store each link as `{type, label?, url, source}`. Supported types include
+`telegram`, `academic_profile`, `code_profile`, `social`, `media`, and the
+fallback `website`.
 
 ## Evidence and privacy
 

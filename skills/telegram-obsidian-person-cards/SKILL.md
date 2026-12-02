@@ -48,6 +48,12 @@ Apply locks `Persons`, rebuilds the identity index, stages and validates every n
 
 Strong identity matches are Telegram ID, canonical username, phone, and email. Exact or token-equivalent names without a strong identifier are `ambiguous`, never silently merged. The extractor attributes facts only to Telegram profile fields or non-forwarded incoming messages; outgoing and forwarded text may appear as bounded evidence but cannot populate person facts. Credentials are redacted before rendering.
 
+The deterministic profile model includes current/additional Telegram usernames,
+phone, birthday, bio links, premium/verified/status metadata, emoji/photo IDs,
+common-chat count, and the exact personal channel with title, marked ID,
+subscribers, Web/public/post URLs, and observation date. Unknown safe domains
+remain in the generic `links` array instead of being discarded.
+
 By default the note contains at most eight bounded evidence snippets. Use `--include-transcript` only when the user explicitly asks to store the complete selected-period transcript.
 
 ## Offline input and tests

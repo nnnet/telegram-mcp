@@ -185,6 +185,69 @@ def _full_user(record: dict[str, Any]) -> dict[str, Any]:
     return full_user if isinstance(full_user, dict) else {}
 
 
+def _personal_channel(record: dict[str, Any], observed_at: str) -> dict[str, Any] | None:
+    profile = record.get("telegram_profile") or {}
+    full = _full_user(record)
+    channel_id = full.get("personal_channel_id")
+    if not channel_id or not isinstance(profile, dict):
+        return None
+    channel = next(
+        (
+            item
+            for item in profile.get("chats") or []
+            if isinstance(item, dict) and item.get("id") == channel_id
+        ),
+        {},
+    )
+    username = channel.get("username")
+    message_id = full.get("personal_channel_message")
+    marked_id = -(10**12 + int(channel_id))
+    public_url = f"https://t.me/{username}" if username else None
+    if username and message_id:
+        post_url = f"https://t.me/{username}/{message_id}"
+    elif message_id:
+        post_url = f"https://t.me/c/{channel_id}/{message_id}"
+    else:
+        post_url = None
+    photo = channel.get("photo") or {}
+    return {
+        "id": int(channel_id),
+        "marked_id": marked_id,
+        "title": channel.get("title"),
+        "username": username,
+        "subscribers": channel.get("participants_count"),
+        "verified": bool(channel.get("verified", False)),
+        "web_url": f"https://web.telegram.org/a/#{marked_id}",
+        "public_url": public_url,
+        "profile_message_id": message_id,
+        "profile_message_url": post_url,
+        "photo_id": photo.get("photo_id") if isinstance(photo, dict) else None,
+        "observed_at": observed_at,
+    }
+
+
+def _link_type(url: str) -> str:
+    host = (urlsplit(url).hostname or "").casefold().removeprefix("www.")
+    known = {
+        "scholar.google.com": "academic_profile",
+        "orcid.org": "academic_profile",
+        "researchgate.net": "academic_profile",
+        "github.com": "code_profile",
+        "linkedin.com": "social",
+        "x.com": "social",
+        "twitter.com": "social",
+        "instagram.com": "social",
+        "facebook.com": "social",
+        "vk.com": "social",
+        "youtube.com": "media",
+        "youtu.be": "media",
+        "rutube.ru": "media",
+        "dzen.ru": "media",
+        "t.me": "telegram",
+    }
+    return known.get(host, "website")
+
+
 def _message_rows(record: dict[str, Any]) -> list[dict[str, Any]]:
     result = []
     for message in record.get("messages") or []:
@@ -305,6 +368,24 @@ def extract_candidate(record: dict[str, Any], created: str) -> dict[str, Any]:
         aliases.append(str(record["name"]))
 
     telegram_chat_url = f"https://web.telegram.org/a/#{record['chat_id']}"
+    personal_channel = _personal_channel(record, created)
+    entity_photo = entity.get("photo") or {}
+    entity_status = entity.get("status") or {}
+    emoji_status = entity.get("emoji_status") or {}
+    generic_links = [
+        {"type": _link_type(url), "url": url, "source": source}
+        for url, source in links.items()
+    ]
+    if personal_channel:
+        for label, url in (
+            ("personal_channel_web", personal_channel.get("web_url")),
+            ("personal_channel_public", personal_channel.get("public_url")),
+            ("personal_channel_post", personal_channel.get("profile_message_url")),
+        ):
+            if url:
+                generic_links.append(
+                    {"type": "telegram", "label": label, "url": url, "source": "Telegram profile"}
+                )
     social = {
         "twitter": next((link for link in links if (urlsplit(link).hostname or "").casefold() in {"x.com", "twitter.com", "www.x.com", "www.twitter.com"}), None),
         "linkedin": next((link for link in links if (urlsplit(link).hostname or "").casefold().endswith("linkedin.com")), None),
@@ -328,6 +409,27 @@ def extract_candidate(record: dict[str, Any], created: str) -> dict[str, Any]:
         "modified": None,
         "telegram_id": int(record["chat_id"]),
         "telegram_chat_url": telegram_chat_url,
+        "telegram_usernames": {
+            "current": usernames[0] if usernames else None,
+            "additional": usernames[1:],
+            "observed_at": created,
+        },
+        "telegram_profile": {
+            "verified": bool(entity.get("verified", False)),
+            "premium": bool(entity.get("premium", False)),
+            "status": entity_status.get("_") if isinstance(entity_status, dict) else None,
+            "status_observed_at": created,
+            "emoji_status_document_id": emoji_status.get("document_id")
+            if isinstance(emoji_status, dict)
+            else None,
+            "photo_id": entity_photo.get("photo_id") if isinstance(entity_photo, dict) else None,
+            "photo_has_video": bool(entity_photo.get("has_video", False))
+            if isinstance(entity_photo, dict)
+            else False,
+            "common_chats_count": full.get("common_chats_count"),
+        },
+        "telegram_personal_channel": personal_channel,
+        "links": generic_links,
         "telegram_contact_type": "new" if classification == "first conversation" else "reengaged",
         "first_contact": first_at if classification == "first conversation" else None,
         "reengaged_at": first_at if classification != "first conversation" else None,
@@ -349,6 +451,8 @@ def extract_candidate(record: dict[str, Any], created: str) -> dict[str, Any]:
         "rows": rows,
         "about": about,
         "business_intro": business_text,
+        "personal_channel": personal_channel,
+        "generic_links": generic_links,
     }
 
 
@@ -444,6 +548,17 @@ def render_card(candidate: dict[str, Any], template_text: str, filename: str, in
         f"- **Первое сообщение периода:** {candidate['yaml'].get('first_contact') or candidate['yaml'].get('reengaged_at')}",
         f"- **Предыдущее сообщение:** {candidate['yaml'].get('previous_contact') or 'не найдено'}",
     ]
+    channel = candidate.get("personal_channel")
+    if channel:
+        channel_label = markdown(channel.get("title") or channel.get("username") or channel["id"])
+        evidence.append(
+            f"- **Персональный канал:** [{channel_label}]({channel['web_url']})"
+            + (f" · подписчики: {channel['subscribers']}" if channel.get("subscribers") is not None else "")
+        )
+        if channel.get("public_url"):
+            evidence.append(f"- **Публичная ссылка канала:** {channel['public_url']}")
+        if channel.get("profile_message_url"):
+            evidence.append(f"- **Профильный пост канала:** {channel['profile_message_url']}")
     if candidate.get("about"):
         evidence.append(f"- **О себе в Telegram:** {markdown(candidate['about'])}")
     if candidate.get("business_intro"):

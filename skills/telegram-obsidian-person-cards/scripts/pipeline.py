@@ -97,6 +97,11 @@ def fixture_record(chat_id, name, classification, *, username=None, profile_erro
         "username": username,
         "usernames": [],
         "phone": None,
+        "verified": False,
+        "premium": True,
+        "status": {"_": "UserStatusRecently"},
+        "emoji_status": {"_": "EmojiStatus", "document_id": 987654321},
+        "photo": {"_": "UserProfilePhoto", "photo_id": 123456789, "has_video": False},
     }
     message = {
         "id": chat_id * 10,
@@ -128,7 +133,25 @@ def fixture_record(chat_id, name, classification, *, username=None, profile_erro
             if previous
             else None
         ),
-        "telegram_profile": {"full_user": {"about": "Python consultant"}},
+        "telegram_profile": {
+            "full_user": {
+                "about": "Python consultant https://example.net/profile",
+                "personal_channel_id": 1632569361,
+                "personal_channel_message": 2859,
+                "common_chats_count": 1,
+            },
+            "chats": [
+                {"id": 999, "title": "Wrong channel", "username": "wrong"},
+                {
+                    "id": 1632569361,
+                    "title": "Tech Priestess",
+                    "username": "tech_priestess",
+                    "participants_count": 15175,
+                    "verified": False,
+                    "photo": {"photo_id": 444},
+                },
+            ],
+        },
         "profile_error": profile_error,
         "dialog": {"entity": entity},
         "messages": [message],
@@ -205,6 +228,20 @@ WHERE contains(attendees, [[{{full_name}}]])
             assert card_yaml.get("telegram_chat_url") == expected_chat_url
             assert f"[Открыть Telegram-диалог]({expected_chat_url})" in card.content
             assert f"tg://openmessage?user_id={card.chat_id}&message_id=" in card.content
+            channel = card_yaml.get("telegram_personal_channel") or {}
+            assert channel.get("id") == 1632569361
+            assert channel.get("marked_id") == -1001632569361
+            assert channel.get("web_url") == "https://web.telegram.org/a/#-1001632569361"
+            assert channel.get("public_url") == "https://t.me/tech_priestess"
+            assert channel.get("profile_message_url") == "https://t.me/tech_priestess/2859"
+            assert channel.get("title") == "Tech Priestess"
+            assert channel.get("subscribers") == 15175
+            assert "Wrong channel" not in card.content
+            assert any(
+                link.get("url") == "https://example.net/profile"
+                and link.get("type") == "website"
+                for link in card_yaml.get("links") or []
+            )
             if card.classification == "returning after inactivity":
                 assert card_yaml.get("first_contact") is None
                 assert card_yaml.get("reengaged_at")
